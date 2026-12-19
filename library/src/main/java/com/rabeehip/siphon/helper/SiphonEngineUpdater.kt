@@ -14,12 +14,6 @@ import java.io.IOException
 import java.net.URL
 
 internal object SiphonEngineUpdater {
-    private const val ytDlpStableChannelUrl =
-        "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest"
-    private const val ytDlpNightlyChannelUrl =
-        "https://api.github.com/repos/yt-dlp/yt-dlp-nightly-builds/releases/latest"
-    private const val ytDlpMasterChannelUrl =
-        "https://api.github.com/repos/yt-dlp/yt-dlp-master-builds/releases/latest"
     private const val dlpBinaryName = "yt-dlp"
     private const val dlpVersionKey = "dlpVersion"
     private const val dlpVersionNameKey = "dlpVersionName"
@@ -45,7 +39,7 @@ internal object SiphonEngineUpdater {
         } catch (e: Exception) {
             /* if something went wrong restore default version */
             FileUtils.deleteQuietly(ytdlpDir)
-            getInstance().init_ytdlp(appContext, ytdlpDir)
+            getInstance().initYtDlp(appContext, ytdlpDir)
             throw SiphonHelperException(e)
         } finally {
             file.delete()

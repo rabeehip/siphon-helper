@@ -31,7 +31,7 @@ internal class StreamProcessExtractor(
             var nextChar: Int
             while (input.read().also { nextChar = it } != -1) {
                 buffer.append(nextChar.toChar())
-                if (nextChar == '\r'.code || nextChar == '\n'.code && callback != null) {
+                if ((nextChar == '\r'.code || nextChar == '\n'.code) && callback != null) {
                     val line = currentLine.toString()
                     processOutputLine(line)
                     currentLine.setLength(0)

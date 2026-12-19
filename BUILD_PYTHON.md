@@ -27,7 +27,7 @@ Build Package
     ./scripts/run-docker.sh ./build-python.sh
 
 This will create several `.deb` files in `debs/` directory.  
-I have found the following packages to be sufficient for youtube-dl to work.
+I have found the following packages to be sufficient for yt-dlp to work.
 
     python_3.7.2-1_arm.deb
     libandroid-support_24_arm.deb

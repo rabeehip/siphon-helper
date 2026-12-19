@@ -19,7 +19,7 @@ object SiphonFFmpeg {
         if (!baseDir.exists()) baseDir.mkdir()
         binDir = File(appContext.applicationInfo.nativeLibraryDir)
         val packagesDir = File(baseDir, packagesRoot)
-        val ffmpegDir = File(packagesDir, ffmegDirName)
+        val ffmpegDir = File(packagesDir, ffmpegDirName)
         initFFmpeg(appContext, ffmpegDir)
         initialized = true
     }
@@ -53,7 +53,7 @@ object SiphonFFmpeg {
     fun getInstance() = this
     private const val baseName = "siphon-helper"
     private const val packagesRoot = "packages"
-    private const val ffmegDirName = "ffmpeg"
+    private const val ffmpegDirName = "ffmpeg"
     private const val ffmpegLibName = "libffmpeg.zip.so"
     private const val ffmpegLibVersion = "ffmpegLibVersion"
 

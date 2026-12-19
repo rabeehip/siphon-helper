@@ -14,7 +14,10 @@ internal fun Project.configurePublish(id: String) {
     configure<PublishingExtension> {
         publications {
             create<MavenPublication>("release") {
-                groupId = "io.github.rabeehip.siphon-helper"
+                val resolvedGroup = project.group.toString()
+                    .takeIf { it.isNotBlank() && it != "unspecified" }
+                    ?: "io.github.rabeehip.siphon-helper"
+                groupId = resolvedGroup
                 artifactId = id
                 version = project.version.toString()
 
@@ -30,7 +33,7 @@ internal fun Project.configurePublish(id: String) {
 
         repositories {
             maven {
-                url = uri(rootProject.buildDir.resolve("staging-deploy").absolutePath)
+                url = uri(rootProject.layout.buildDirectory.dir("staging-deploy").get().asFile.absolutePath)
             }
         }
     }

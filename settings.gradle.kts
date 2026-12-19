@@ -1,3 +1,4 @@
+rootProject.name = "siphon-helper"
 include(":common", ":app", ":library", ":ffmpeg", ":aria2c")
 
 dependencyResolutionManagement {
@@ -5,9 +6,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        jcenter()
-        // e.g this is how you would add jitpack
         maven("https://jitpack.io")
-        // Add any repositories you would be adding to all projects here
     }
 }

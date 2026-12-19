@@ -49,18 +49,18 @@ object SiphonHelper {
         ENV_PYTHONHOME = pythonDir.absolutePath + "/usr"
         TMPDIR = appContext.cacheDir.absolutePath
         initPython(appContext, pythonDir)
-        init_ytdlp(appContext, ytdlpDir)
+        initYtDlp(appContext, ytdlpDir)
         initialized = true
     }
 
     @Throws(SiphonHelperException::class)
-    fun init_ytdlp(appContext: Context, ytdlpDir: File) {
+    fun initYtDlp(appContext: Context, ytdlpDir: File) {
         if (!ytdlpDir.exists()) ytdlpDir.mkdirs()
         val ytdlpBinary = File(ytdlpDir, ytdlpBin)
         if (!ytdlpBinary.exists()) {
             try {
                 val inputStream =
-                    appContext.resources.openRawResource(R.raw.ytdlp) /* will be renamed to yt-dlp */
+                    appContext.resources.openRawResource(R.raw.ytdlp) 
                 FileUtils.copyInputStreamToFile(inputStream, ytdlpBinary)
             } catch (e: Exception) {
                 FileUtils.deleteQuietly(ytdlpDir)
@@ -122,33 +122,22 @@ object SiphonHelper {
     }
 
     fun destroyProcessById(id: String): Boolean {
-        if (idProcessMap.containsKey(id)) {
-            val p = idProcessMap[id]
-            var alive = true
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                alive = p!!.isAlive
-            }
-            if (alive) {
-                destroyChildProcesses(id)
-                p?.destroy()
-                idProcessMap.remove(id)
-                return true
-            }
+        val process = idProcessMap[id] ?: return false
+        val alive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            process.isAlive
+        } else {
+            true
         }
+        if (alive) {
+            process.destroy()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && process.isAlive) {
+                process.destroyForcibly()
+            }
+            idProcessMap.remove(id)
+            return true
+        }
+        idProcessMap.remove(id)
         return false
-    }
-
-    private fun destroyChildProcesses(id: String) : Boolean {
-        try {
-            val command = "pstree -p $id | grep -oP '\\(\\K[^\\)]+' | xargs kill"
-            val processBuilder = ProcessBuilder("/system/bin/sh", "-c", command)
-            val process = processBuilder.start()
-            val res = process.waitFor()
-            return res == 0
-        }catch (e: Exception) {
-            return false
-        }
     }
 
     class CanceledException : Exception()
