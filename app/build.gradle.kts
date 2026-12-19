@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.rabeehip.siphon.helper.sample"
-    compileSdk = 34
+    compileSdk = rootProject.extra["compileSdkVer"] as Int
 
     defaultConfig {
         applicationId = "com.rabeehip.siphon.helper.sample"
-        minSdk = 24
-        targetSdk = 34
+        minSdk = rootProject.extra["minSdkVer"] as Int
+        targetSdk = rootProject.extra["targetSdkVer"] as Int
         versionName = rootProject.ext["versionName"] as String
         versionCode = rootProject.ext["versionCode"] as Int
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -52,6 +52,12 @@ android {
 
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+    }
+}
+
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
 
@@ -60,12 +66,13 @@ dependencies {
     implementation(project(":aria2c"))
 
     implementation("androidx.appcompat:appcompat:${rootProject.extra["appCompatVer"]}")
-    implementation("androidx.constraintlayout:constraintlayout:1.1.3")
+    implementation("androidx.constraintlayout:constraintlayout:${rootProject.extra["constraintLayoutVer"]}")
     implementation("androidx.core:core-ktx:${rootProject.extra["coreKtxVer"]}")
     testImplementation("junit:junit:${rootProject.extra["junitVer"]}")
     androidTestImplementation("androidx.test.ext:junit:${rootProject.extra["androidJunitVer"]}")
     androidTestImplementation("androidx.test.espresso:espresso-core:${rootProject.extra["espressoVer"]}")
 
-    implementation("io.reactivex.rxjava2:rxandroid:2.1.0")
-    implementation("com.devbrackets.android:exomedia:5.1.0")
+    implementation("io.reactivex.rxjava3:rxandroid:${rootProject.extra["rxAndroidVer"]}")
+    implementation("io.reactivex.rxjava3:rxjava:${rootProject.extra["rxJavaVer"]}")
+    implementation("com.devbrackets.android:exomedia:${rootProject.extra["exomediaVer"]}")
 }

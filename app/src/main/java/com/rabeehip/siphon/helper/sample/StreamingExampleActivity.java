@@ -16,11 +16,11 @@ import com.devbrackets.android.exomedia.ui.widget.VideoView;
 import com.rabeehip.siphon.helper.SiphonHelper;
 import com.rabeehip.siphon.helper.SiphonRequest;
 
-import io.reactivex.Observable;
-import io.reactivex.android.schedulers.AndroidSchedulers;
-import io.reactivex.disposables.CompositeDisposable;
-import io.reactivex.disposables.Disposable;
-import io.reactivex.schedulers.Schedulers;
+import io.reactivex.rxjava3.core.Observable;
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.disposables.CompositeDisposable;
+import io.reactivex.rxjava3.disposables.Disposable;
+import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class StreamingExampleActivity extends AppCompatActivity implements View.OnClickListener {
 

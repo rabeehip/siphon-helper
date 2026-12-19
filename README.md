@@ -31,7 +31,7 @@ dependencyResolutionManagement {
 Then include the modules you need in your app's `build.gradle.kts`:
 
 ```kotlin
-val siphonHelperVersion = "1.0.0"
+val siphonHelperVersion = "1.1.0"
 
 dependencies {
     implementation("com.github.rabeehip.siphon-helper:library:$siphonHelperVersion")

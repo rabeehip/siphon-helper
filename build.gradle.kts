@@ -1,18 +1,18 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
-    val kotlin_version by extra("1.9.25")
+    val kotlin_version by extra("2.2.21")
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath("com.android.tools.build:gradle:8.13.0")
+        classpath("com.android.tools.build:gradle:8.13.2")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
     }
 }
 
 val versionMajor = 1
-val versionMinor = 0
+val versionMinor = 1
 val versionPatch = 0
 val versionBuild = 0
 val versionCode = versionMajor * 100000 + versionMinor * 1000 + versionPatch * 100 + versionBuild
@@ -21,14 +21,22 @@ val versionName = "$versionMajor.$versionMinor.$versionPatch"
 extra.apply {
     set("versionCode", versionCode)
     set("versionName", versionName)
-    set("appCompatVer", "1.4.2")
+    set("compileSdkVer", 36)
+    set("minSdkVer", 26)
+    set("targetSdkVer", 36)
+    set("appCompatVer", "1.8.0")
+    set("coreKtxVer", "1.18.0")
+    set("constraintLayoutVer", "2.2.2")
     set("junitVer", "4.13.2")
-    set("androidJunitVer", "1.1.3")
-    set("espressoVer", "3.4.0")
-    set("jacksonVer", "2.11.1")
-    set("commonsIoVer", "2.5")
-    set("commonsCompressVer", "1.12")
-    set("coreKtxVer", "1.8.0")
+    set("androidJunitVer", "1.3.0")
+    set("espressoVer", "3.7.0")
+    set("jacksonDatabindVer", "2.23.1")
+    set("jacksonAnnotationsVer", "2.23")
+    set("commonsIoVer", "2.22.0")
+    set("commonsCompressVer", "1.28.0")
+    set("rxAndroidVer", "3.0.2")
+    set("rxJavaVer", "3.1.12")
+    set("exomediaVer", "5.2.0")
 }
 
 allprojects {
