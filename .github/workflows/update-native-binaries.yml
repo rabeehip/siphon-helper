@@ -88,26 +88,29 @@ jobs:
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building FFmpeg for $ABI ($ARCH) ==="
             ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I ffmpeg
-            STAGE="/tmp/termux-packages/_stage-ffmpeg-$ABI"
-            rm -rf "$STAGE" && mkdir -p "$STAGE"
-            for deb in output/*_"$ARCH".deb output/*_all.deb; do
-              [ -f "$deb" ] || continue
-              case "$deb" in
-                *-dev_*|*-static_*) continue ;;
-              esac
-              dpkg-deb -x "$deb" "$STAGE"
-            done
-            PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
-            REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
-            chmod -R a+rwx "$STAGE"
-            ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PREFIX/bin/ffmpeg" "./$REL_PREFIX/bin/ffprobe" "./$REL_PREFIX/lib"
-            cp "$PREFIX_DIR/bin/ffmpeg" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so"
-            cp "$PREFIX_DIR/bin/ffprobe" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
+            ./scripts/run-docker.sh bash -c "
+              set -euo pipefail
+              STAGE=/tmp/stage-ffmpeg-$ABI
+              rm -rf \"\$STAGE\" && mkdir -p \"\$STAGE\"
+              for deb in output/*_${ARCH}.deb output/*_all.deb; do
+                [ -f \"\$deb\" ] || continue
+                case \"\$deb\" in *-dev_*|*-static_*) continue ;; esac
+                dpkg-deb -x \"\$deb\" \"\$STAGE\"
+              done
+              PREFIX_DIR=\$(find \"\$STAGE\" -type d -name usr | head -n 1)
+              python3 ./bundle_deps.py \"\$PREFIX_DIR/lib\" \"\$PREFIX_DIR/bin/ffmpeg\" \"\$PREFIX_DIR/bin/ffprobe\" \"\$PREFIX_DIR/lib\"
+              cp \"\$PREFIX_DIR/bin/ffmpeg\" output/libffmpeg.so
+              cp \"\$PREFIX_DIR/bin/ffprobe\" output/libffprobe.so
+              (cd \"\$(dirname \"\$PREFIX_DIR\")\" && rm -f /home/builder/termux-packages/output/libffmpeg.zip.so && zip --symlinks -rq /home/builder/termux-packages/output/libffmpeg.zip.so usr/lib)
+              rm -rf \"\$STAGE\"
+            "
+            cp output/libffmpeg.so "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so"
+            cp output/libffprobe.so "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
+            cp output/libffmpeg.zip.so "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so"
             chmod 755 "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so" \
                       "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
-            (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" usr/lib)
-            ./scripts/run-docker.sh rm -rf "./${STAGE#/tmp/termux-packages/}" || true
-            rm -rf output/* "$STAGE"
+            ls -lh "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/"
+            ./scripts/run-docker.sh rm -rf output/*
           done
 
       - name: Build latest Python + mutagen + CA bundle for all Android ABIs
@@ -115,6 +118,12 @@ jobs:
         run: |
           set -euo pipefail
           cd /tmp/termux-packages
+          # Pre-install pure-Python mutagen & fetch Mozilla CA bundle on host into a folder readable by Docker
+          mkdir -p /tmp/termux-packages/_py_extras/mutagen_pkg
+          pip install --no-deps --target /tmp/termux-packages/_py_extras/mutagen_pkg mutagen
+          curl -fsSL https://curl.se/ca/cacert.pem -o /tmp/termux-packages/_py_extras/cert.pem
+          chmod -R a+rX /tmp/termux-packages/_py_extras
+
           declare -A ARCH_MAP=(
             ["arm64-v8a"]="aarch64"
             ["armeabi-v7a"]="arm"
@@ -125,36 +134,35 @@ jobs:
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building Python for $ABI ($ARCH) ==="
             ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I python ca-certificates
-            STAGE="/tmp/termux-packages/_stage-python-$ABI"
-            rm -rf "$STAGE" && mkdir -p "$STAGE"
-            for deb in output/*_"$ARCH".deb output/*_all.deb; do
-              [ -f "$deb" ] || continue
-              case "$deb" in
-                *-dev_*|*-static_*) continue ;;
-              esac
-              dpkg-deb -x "$deb" "$STAGE"
-            done
-            PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
-            PY_BIN="$(find "$PREFIX_DIR/bin" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)"
-            echo "Found Python binary: $PY_BIN"
-            test -n "$PY_BIN"
-            REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
-            REL_PY_BIN="${PY_BIN#/tmp/termux-packages/}"
-            chmod -R a+rwx "$STAGE"
-            ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PY_BIN" "./$REL_PREFIX/lib"
-            cp "$PY_BIN" "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
+            ./scripts/run-docker.sh bash -c "
+              set -euo pipefail
+              STAGE=/tmp/stage-python-$ABI
+              rm -rf \"\$STAGE\" && mkdir -p \"\$STAGE\"
+              for deb in output/*_${ARCH}.deb output/*_all.deb; do
+                [ -f \"\$deb\" ] || continue
+                case \"\$deb\" in *-dev_*|*-static_*) continue ;; esac
+                dpkg-deb -x \"\$deb\" \"\$STAGE\"
+              done
+              PREFIX_DIR=\$(find \"\$STAGE\" -type d -name usr | head -n 1)
+              PY_BIN=\$(find \"\$PREFIX_DIR/bin\" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)
+              echo \"Found Python binary: \$PY_BIN\"
+              test -n \"\$PY_BIN\"
+              python3 ./bundle_deps.py \"\$PREFIX_DIR/lib\" \"\$PY_BIN\" \"\$PREFIX_DIR/lib\"
+              SITE_PKGS=\$(find \"\$PREFIX_DIR/lib\" -type d -name site-packages | head -n 1)
+              if [ -n \"\$SITE_PKGS\" ]; then
+                cp -r _py_extras/mutagen_pkg/mutagen \"\$SITE_PKGS/\"
+              fi
+              mkdir -p \"\$PREFIX_DIR/etc/tls\"
+              cp _py_extras/cert.pem \"\$PREFIX_DIR/etc/tls/cert.pem\"
+              cp \"\$PY_BIN\" output/libpython.so
+              (cd \"\$(dirname \"\$PREFIX_DIR\")\" && rm -f /home/builder/termux-packages/output/libpython.zip.so && zip --symlinks -rq /home/builder/termux-packages/output/libpython.zip.so usr/lib usr/etc)
+              rm -rf \"\$STAGE\"
+            "
+            cp output/libpython.so "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
+            cp output/libpython.zip.so "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so"
             chmod 755 "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
-            SITE_PKGS="$(find "$PREFIX_DIR/lib" -type d -name site-packages | head -n 1)"
-            if [ -n "$SITE_PKGS" ]; then
-              pip install --no-deps --target "$SITE_PKGS" mutagen
-            fi
-            mkdir -p "$PREFIX_DIR/etc/tls"
-            if [ ! -f "$PREFIX_DIR/etc/tls/cert.pem" ]; then
-              curl -fsSL https://curl.se/ca/cacert.pem -o "$PREFIX_DIR/etc/tls/cert.pem"
-            fi
-            (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" usr/lib usr/etc)
-            ./scripts/run-docker.sh rm -rf "./${STAGE#/tmp/termux-packages/}" || true
-            rm -rf output/* "$STAGE"
+            ls -lh "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/"
+            ./scripts/run-docker.sh rm -rf output/*
           done
 
       - name: Build latest aria2c for all Android ABIs
@@ -172,24 +180,26 @@ jobs:
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building aria2 for $ABI ($ARCH) ==="
             ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I aria2
-            STAGE="/tmp/termux-packages/_stage-aria2-$ABI"
-            rm -rf "$STAGE" && mkdir -p "$STAGE"
-            for deb in output/*_"$ARCH".deb output/*_all.deb; do
-              [ -f "$deb" ] || continue
-              case "$deb" in
-                *-dev_*|*-static_*) continue ;;
-              esac
-              dpkg-deb -x "$deb" "$STAGE"
-            done
-            PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
-            REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
-            chmod -R a+rwx "$STAGE"
-            ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PREFIX/bin/aria2c"
-            cp "$PREFIX_DIR/bin/aria2c" "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
+            ./scripts/run-docker.sh bash -c "
+              set -euo pipefail
+              STAGE=/tmp/stage-aria2-$ABI
+              rm -rf \"\$STAGE\" && mkdir -p \"\$STAGE\"
+              for deb in output/*_${ARCH}.deb output/*_all.deb; do
+                [ -f \"\$deb\" ] || continue
+                case \"\$deb\" in *-dev_*|*-static_*) continue ;; esac
+                dpkg-deb -x \"\$deb\" \"\$STAGE\"
+              done
+              PREFIX_DIR=\$(find \"\$STAGE\" -type d -name usr | head -n 1)
+              python3 ./bundle_deps.py \"\$PREFIX_DIR/lib\" \"\$PREFIX_DIR/bin/aria2c\"
+              cp \"\$PREFIX_DIR/bin/aria2c\" output/libaria2c.so
+              (cd \"\$(dirname \"\$PREFIX_DIR\")\" && rm -f /home/builder/termux-packages/output/libaria2c.zip.so && zip --symlinks -rq /home/builder/termux-packages/output/libaria2c.zip.so usr/lib)
+              rm -rf \"\$STAGE\"
+            "
+            cp output/libaria2c.so "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
+            cp output/libaria2c.zip.so "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so"
             chmod 755 "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
-            (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" usr/lib)
-            ./scripts/run-docker.sh rm -rf "./${STAGE#/tmp/termux-packages/}" || true
-            rm -rf output/* "$STAGE"
+            ls -lh "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/"
+            ./scripts/run-docker.sh rm -rf output/*
           done
 
       - name: Setup Gradle & Verify Android Libraries Build
