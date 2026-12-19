@@ -70,6 +70,8 @@ jobs:
         if: inputs.target == 'all' || inputs.target == 'ffmpeg' || inputs.target == 'python' || inputs.target == 'aria2c'
         run: |
           git clone --depth 1 https://github.com/termux/termux-packages.git /tmp/termux-packages
+          cp scripts/bundle_deps.py /tmp/termux-packages/bundle_deps.py
+          chmod +x /tmp/termux-packages/bundle_deps.py
 
       - name: Build latest FFmpeg & ffprobe for all Android ABIs
         if: inputs.target == 'all' || inputs.target == 'ffmpeg'
@@ -86,7 +88,7 @@ jobs:
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building FFmpeg for $ABI ($ARCH) ==="
             ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I ffmpeg
-            STAGE="/tmp/stage-ffmpeg-$ABI"
+            STAGE="/tmp/termux-packages/_stage-ffmpeg-$ABI"
             rm -rf "$STAGE" && mkdir -p "$STAGE"
             for deb in output/*_"$ARCH".deb output/*_all.deb; do
               [ -f "$deb" ] || continue
@@ -96,12 +98,14 @@ jobs:
               dpkg-deb -x "$deb" "$STAGE"
             done
             PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
+            REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
+            ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PREFIX/bin/ffmpeg" "./$REL_PREFIX/bin/ffprobe" "./$REL_PREFIX/lib"
             cp "$PREFIX_DIR/bin/ffmpeg" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so"
             cp "$PREFIX_DIR/bin/ffprobe" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
             chmod 755 "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so" \
                       "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
             (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" usr/lib)
-            rm -rf output/*
+            rm -rf output/* "$STAGE"
           done
 
       - name: Build latest Python + mutagen + CA bundle for all Android ABIs
@@ -119,7 +123,7 @@ jobs:
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building Python for $ABI ($ARCH) ==="
             ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I python ca-certificates
-            STAGE="/tmp/stage-python-$ABI"
+            STAGE="/tmp/termux-packages/_stage-python-$ABI"
             rm -rf "$STAGE" && mkdir -p "$STAGE"
             for deb in output/*_"$ARCH".deb output/*_all.deb; do
               [ -f "$deb" ] || continue
@@ -132,6 +136,9 @@ jobs:
             PY_BIN="$(find "$PREFIX_DIR/bin" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)"
             echo "Found Python binary: $PY_BIN"
             test -n "$PY_BIN"
+            REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
+            REL_PY_BIN="${PY_BIN#/tmp/termux-packages/}"
+            ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PY_BIN" "./$REL_PREFIX/lib"
             cp "$PY_BIN" "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
             chmod 755 "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
             SITE_PKGS="$(find "$PREFIX_DIR/lib" -type d -name site-packages | head -n 1)"
@@ -143,7 +150,7 @@ jobs:
               curl -fsSL https://curl.se/ca/cacert.pem -o "$PREFIX_DIR/etc/tls/cert.pem"
             fi
             (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" usr/lib usr/etc)
-            rm -rf output/*
+            rm -rf output/* "$STAGE"
           done
 
       - name: Build latest aria2c for all Android ABIs
@@ -161,7 +168,7 @@ jobs:
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building aria2 for $ABI ($ARCH) ==="
             ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I aria2
-            STAGE="/tmp/stage-aria2-$ABI"
+            STAGE="/tmp/termux-packages/_stage-aria2-$ABI"
             rm -rf "$STAGE" && mkdir -p "$STAGE"
             for deb in output/*_"$ARCH".deb output/*_all.deb; do
               [ -f "$deb" ] || continue
@@ -171,10 +178,12 @@ jobs:
               dpkg-deb -x "$deb" "$STAGE"
             done
             PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
+            REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
+            ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PREFIX/bin/aria2c"
             cp "$PREFIX_DIR/bin/aria2c" "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
             chmod 755 "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
             (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" usr/lib)
-            rm -rf output/*
+            rm -rf output/* "$STAGE"
           done
 
       - name: Setup Gradle & Verify Android Libraries Build
@@ -193,4 +202,5 @@ jobs:
           body: |
             Automated native binary refresh for **Siphon Helper**.
             - Target: `${{ inputs.target || 'scheduled' }}`
+            - Transitive Termux shared libraries bundled via `scripts/bundle_deps.py`.
             - Verified with `./gradlew :common:assembleRelease :library:assembleRelease :ffmpeg:assembleRelease :aria2c:assembleRelease`.
