@@ -1,0 +1,61 @@
+package com.rabeehip.siphon.helper
+
+import org.gradle.api.Project
+import org.gradle.api.publish.PublishingExtension
+import org.gradle.api.publish.maven.MavenPom
+import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.create
+import org.gradle.kotlin.dsl.get
+
+
+internal fun Project.configurePublish(id: String) {
+
+    configure<PublishingExtension> {
+        publications {
+            create<MavenPublication>("release") {
+                groupId = "io.github.rabeehip.siphon-helper"
+                artifactId = id
+                version = project.version.toString()
+
+                afterEvaluate {
+                    from(components["release"])
+                }
+
+                pom {
+                    commonPomConfiguration()
+                }
+            }
+        }
+
+        repositories {
+            maven {
+                url = uri(rootProject.buildDir.resolve("staging-deploy").absolutePath)
+            }
+        }
+    }
+}
+
+
+internal fun MavenPom.commonPomConfiguration() {
+    name.set("siphon-helper")
+    description.set("Siphon Helper — Android runtime wrapper for yt-dlp, Python, FFmpeg, and aria2c")
+    url.set("https://github.com/rabeehip/siphon-helper")
+    inceptionYear.set("2026")
+    licenses {
+        license {
+            name.set("GPL-3.0 license")
+            url.set("https://www.gnu.org/licenses/gpl-3.0.en.html")
+        }
+    }
+    developers {
+        developer {
+            id.set("rabeehip")
+            name.set("R.")
+        }
+    }
+    scm {
+        connection.set("scm:git:https://github.com/rabeehip/siphon-helper.git")
+        url.set("https://github.com/rabeehip/siphon-helper")
+    }
+}
