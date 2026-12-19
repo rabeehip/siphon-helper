@@ -1,0 +1,191 @@
+name: Update Native Binaries & yt-dlp
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which native components to update"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - ytdlp-and-quickjs
+          - ffmpeg
+          - python
+          - aria2c
+  schedule:
+    # Run monthly on the 1st at 04:00 UTC
+    - cron: "0 4 1 * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-binaries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Update bundled yt-dlp
+        if: inputs.target == 'all' || inputs.target == 'ytdlp-and-quickjs' || github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
+            -o library/src/main/res/raw/ytdlp
+          ls -lh library/src/main/res/raw/ytdlp
+
+      - name: Cross-compile latest QuickJS (quickjs-ng) for all Android ABIs
+        if: inputs.target == 'all' || inputs.target == 'ytdlp-and-quickjs' || github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME}}"
+          echo "Using Android NDK: $NDK"
+          git clone --depth 1 https://github.com/quickjs-ng/quickjs.git /tmp/quickjs-ng
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            BUILD_DIR="/tmp/quickjs-build-$ABI"
+            cmake -S /tmp/quickjs-ng -B "$BUILD_DIR" \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$ABI" \
+              -DANDROID_PLATFORM=android-26 \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DQJS_BUILD_CLI_WITH_STATIC_CRT=OFF
+            cmake --build "$BUILD_DIR" --target qjs -j"$(nproc)"
+            cp "$BUILD_DIR/qjs" "library/src/main/jniLibs/$ABI/libqjs.so"
+            chmod 755 "library/src/main/jniLibs/$ABI/libqjs.so"
+            ls -lh "library/src/main/jniLibs/$ABI/libqjs.so"
+          done
+
+      - name: Clone termux-packages for native Android builds
+        if: inputs.target == 'all' || inputs.target == 'ffmpeg' || inputs.target == 'python' || inputs.target == 'aria2c'
+        run: |
+          git clone --depth 1 https://github.com/termux/termux-packages.git /tmp/termux-packages
+
+      - name: Build latest FFmpeg & ffprobe for all Android ABIs
+        if: inputs.target == 'all' || inputs.target == 'ffmpeg'
+        run: |
+          set -euo pipefail
+          cd /tmp/termux-packages
+          declare -A ARCH_MAP=(
+            ["arm64-v8a"]="aarch64"
+            ["armeabi-v7a"]="arm"
+            ["x86"]="i686"
+            ["x86_64"]="x86_64"
+          )
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            ARCH="${ARCH_MAP[$ABI]}"
+            echo "=== Building FFmpeg for $ABI ($ARCH) ==="
+            ./scripts/run-docker.sh ./build-package.sh -a "$ARCH" -I ffmpeg
+            STAGE="/tmp/stage-ffmpeg-$ABI"
+            rm -rf "$STAGE" && mkdir -p "$STAGE"
+            for deb in output/*_"$ARCH".deb output/*_all.deb; do
+              [ -f "$deb" ] || continue
+              case "$deb" in
+                *-dev_*|*-static_*) continue ;;
+              esac
+              dpkg-deb -x "$deb" "$STAGE"
+            done
+            PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
+            cp "$PREFIX_DIR/bin/ffmpeg" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so"
+            cp "$PREFIX_DIR/bin/ffprobe" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
+            chmod 755 "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so" \
+                      "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
+            (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" usr/lib)
+            rm -rf output/*
+          done
+
+      - name: Build latest Python + mutagen + CA bundle for all Android ABIs
+        if: inputs.target == 'all' || inputs.target == 'python'
+        run: |
+          set -euo pipefail
+          cd /tmp/termux-packages
+          declare -A ARCH_MAP=(
+            ["arm64-v8a"]="aarch64"
+            ["armeabi-v7a"]="arm"
+            ["x86"]="i686"
+            ["x86_64"]="x86_64"
+          )
+          curl -fsSL https://github.com/quodlibet/mutagen/releases/latest/download/mutagen.tar.gz -o /tmp/mutagen.tar.gz || \
+            pip download --no-deps --no-binary :all: -d /tmp mutagen
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            ARCH="${ARCH_MAP[$ABI]}"
+            echo "=== Building Python for $ABI ($ARCH) ==="
+            ./scripts/run-docker.sh ./build-package.sh -a "$ARCH" -I python
+            STAGE="/tmp/stage-python-$ABI"
+            rm -rf "$STAGE" && mkdir -p "$STAGE"
+            for deb in output/*_"$ARCH".deb output/*_all.deb; do
+              [ -f "$deb" ] || continue
+              case "$deb" in
+                *-dev_*|*-static_*) continue ;;
+              esac
+              dpkg-deb -x "$deb" "$STAGE"
+            done
+            PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
+            PY_BIN="$(find "$PREFIX_DIR/bin" -maxdepth 1 -name 'python3.*' -executable ! -name '*-config' | head -n 1)"
+            cp "$PY_BIN" "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
+            chmod 755 "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
+            SITE_PKGS="$(find "$PREFIX_DIR/lib" -type d -name site-packages | head -n 1)"
+            if [ -n "$SITE_PKGS" ]; then
+              pip install --no-deps --target "$SITE_PKGS" mutagen
+            fi
+            (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" usr/lib usr/etc)
+            rm -rf output/*
+          done
+
+      - name: Build latest aria2c for all Android ABIs
+        if: inputs.target == 'all' || inputs.target == 'aria2c'
+        run: |
+          set -euo pipefail
+          cd /tmp/termux-packages
+          declare -A ARCH_MAP=(
+            ["arm64-v8a"]="aarch64"
+            ["armeabi-v7a"]="arm"
+            ["x86"]="i686"
+            ["x86_64"]="x86_64"
+          )
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            ARCH="${ARCH_MAP[$ABI]}"
+            echo "=== Building aria2 for $ABI ($ARCH) ==="
+            ./scripts/run-docker.sh ./build-package.sh -a "$ARCH" -I aria2
+            STAGE="/tmp/stage-aria2-$ABI"
+            rm -rf "$STAGE" && mkdir -p "$STAGE"
+            for deb in output/*_"$ARCH".deb output/*_all.deb; do
+              [ -f "$deb" ] || continue
+              case "$deb" in
+                *-dev_*|*-static_*) continue ;;
+              esac
+              dpkg-deb -x "$deb" "$STAGE"
+            done
+            PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
+            cp "$PREFIX_DIR/bin/aria2c" "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
+            chmod 755 "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
+            (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" usr/lib)
+            rm -rf output/*
+          done
+
+      - name: Setup Gradle & Verify Android Libraries Build
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify Gradle Release Build
+        run: ./gradlew :common:assembleRelease :library:assembleRelease :ffmpeg:assembleRelease :aria2c:assembleRelease --stacktrace
+
+      - name: Create Pull Request with Updated Binaries
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: update native Android binaries (${{ inputs.target || 'scheduled' }})"
+          branch: "chore/update-native-binaries"
+          delete-branch: true
+          title: "Update native Android binaries (${{ inputs.target || 'scheduled' }})"
+          body: |
+            Automated native binary refresh for **Siphon Helper**.
+            - Target: `${{ inputs.target || 'scheduled' }}`
+            - Verified with `./gradlew :common:assembleRelease :library:assembleRelease :ffmpeg:assembleRelease :aria2c:assembleRelease`.
