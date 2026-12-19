@@ -99,12 +99,14 @@ jobs:
             done
             PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
             REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
+            chmod -R a+rwx "$STAGE"
             ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PREFIX/bin/ffmpeg" "./$REL_PREFIX/bin/ffprobe" "./$REL_PREFIX/lib"
             cp "$PREFIX_DIR/bin/ffmpeg" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so"
             cp "$PREFIX_DIR/bin/ffprobe" "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
             chmod 755 "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.so" \
                       "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffprobe.so"
             (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/ffmpeg/src/main/jniLibs/$ABI/libffmpeg.zip.so" usr/lib)
+            ./scripts/run-docker.sh rm -rf "./${STAGE#/tmp/termux-packages/}" || true
             rm -rf output/* "$STAGE"
           done
 
@@ -138,6 +140,7 @@ jobs:
             test -n "$PY_BIN"
             REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
             REL_PY_BIN="${PY_BIN#/tmp/termux-packages/}"
+            chmod -R a+rwx "$STAGE"
             ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PY_BIN" "./$REL_PREFIX/lib"
             cp "$PY_BIN" "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
             chmod 755 "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
@@ -150,6 +153,7 @@ jobs:
               curl -fsSL https://curl.se/ca/cacert.pem -o "$PREFIX_DIR/etc/tls/cert.pem"
             fi
             (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" usr/lib usr/etc)
+            ./scripts/run-docker.sh rm -rf "./${STAGE#/tmp/termux-packages/}" || true
             rm -rf output/* "$STAGE"
           done
 
@@ -179,10 +183,12 @@ jobs:
             done
             PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
             REL_PREFIX="${PREFIX_DIR#/tmp/termux-packages/}"
+            chmod -R a+rwx "$STAGE"
             ./scripts/run-docker.sh python3 ./bundle_deps.py "./$REL_PREFIX/lib" "./$REL_PREFIX/bin/aria2c"
             cp "$PREFIX_DIR/bin/aria2c" "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
             chmod 755 "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.so"
             (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/aria2c/src/main/jniLibs/$ABI/libaria2c.zip.so" usr/lib)
+            ./scripts/run-docker.sh rm -rf "./${STAGE#/tmp/termux-packages/}" || true
             rm -rf output/* "$STAGE"
           done
 
