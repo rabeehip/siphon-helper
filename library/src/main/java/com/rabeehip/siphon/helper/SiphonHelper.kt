@@ -25,6 +25,7 @@ object SiphonHelper {
     private var ENV_OPENSSL_MODULES: String? = null
     private var ENV_PYTHONHOME: String? = null
     private var TMPDIR: String = ""
+    private var ENV_XDG_CONFIG_HOME: String = ""
     private val idProcessMap = Collections.synchronizedMap(HashMap<String, Process>())
 
     @Synchronized
@@ -50,6 +51,7 @@ object SiphonHelper {
         ENV_OPENSSL_MODULES = aria2cDir.absolutePath + "/usr/lib/ossl-modules"
         ENV_PYTHONHOME = pythonDir.absolutePath + "/usr"
         TMPDIR = appContext.cacheDir.absolutePath
+        ENV_XDG_CONFIG_HOME = baseDir.absolutePath
         initPython(appContext, pythonDir)
         initYtDlp(appContext, ytdlpDir)
         initialized = true
@@ -212,6 +214,8 @@ object SiphonHelper {
             this["PYTHONHOME"] = ENV_PYTHONHOME
             this["HOME"] = ENV_PYTHONHOME
             this["TMPDIR"] = TMPDIR
+            this["XDG_CACHE_HOME"] = TMPDIR
+            this["XDG_CONFIG_HOME"] = ENV_XDG_CONFIG_HOME
         }
 
         process = try {

@@ -64,5 +64,31 @@ object SiphonAria2c {
     }
 
     @JvmStatic
+    fun getDhtFilePath(appContext: Context): String {
+        val cacheDir = File(appContext.cacheDir, "siphon-aria2")
+        if (!cacheDir.exists()) cacheDir.mkdirs()
+        return File(cacheDir, "dht.dat").absolutePath
+    }
+
+    @JvmStatic
+    fun buildDefaultEnvironment(appContext: Context): Map<String, String> {
+        val baseDir = File(appContext.noBackupFilesDir, baseName)
+        val packagesDir = File(baseDir, packagesRoot)
+        val aria2cDir = File(packagesDir, aria2cDirName)
+        val pythonDir = File(packagesDir, "python")
+        val cacheDir = File(appContext.cacheDir, "siphon-aria2")
+        if (!cacheDir.exists()) cacheDir.mkdirs()
+        return mapOf(
+            "LD_LIBRARY_PATH" to "${aria2cDir.absolutePath}/usr/lib:${pythonDir.absolutePath}/usr/lib",
+            "OPENSSL_MODULES" to "${aria2cDir.absolutePath}/usr/lib/ossl-modules",
+            "SSL_CERT_FILE" to "${pythonDir.absolutePath}/usr/etc/tls/cert.pem",
+            "HOME" to cacheDir.absolutePath,
+            "XDG_CACHE_HOME" to cacheDir.absolutePath,
+            "XDG_CONFIG_HOME" to baseDir.absolutePath,
+            "TMPDIR" to appContext.cacheDir.absolutePath,
+        )
+    }
+
+    @JvmStatic
     fun getInstance() = this
 }
