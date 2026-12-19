@@ -115,6 +115,24 @@ def main() -> None:
             if real_file is not None:
                 queue.append(real_file)
 
+    # Bundle OpenSSL dynamically-loaded provider modules (e.g. legacy.so) whenever libcrypto is used
+    has_libcrypto = any(p.name.startswith("libcrypto.so") for p in dst_lib.iterdir())
+    ossl_src = TERMUX_LIB / "ossl-modules"
+    if has_libcrypto and ossl_src.is_dir():
+        ossl_dst = dst_lib / "ossl-modules"
+        ossl_dst.mkdir(parents=True, exist_ok=True)
+        for mod in ossl_src.iterdir():
+            if mod.is_file() or mod.is_symlink():
+                real_mod = copy_with_symlink(mod, ossl_dst)
+                copied += 1
+                if real_mod is not None:
+                    for lib_name in get_needed(real_mod):
+                        if lib_name in ANDROID_SYSTEM_LIBS:
+                            continue
+                        cand = TERMUX_LIB / lib_name
+                        if cand.exists() or cand.is_symlink():
+                            copy_with_symlink(cand, dst_lib)
+
     print(f"Bundled {copied} transitive Termux shared library entries into {dst_lib}")
 
 

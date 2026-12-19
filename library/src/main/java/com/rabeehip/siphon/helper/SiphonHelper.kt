@@ -22,6 +22,7 @@ object SiphonHelper {
     private var binDir: File? = null
     private var ENV_LD_LIBRARY_PATH: String? = null
     private var ENV_SSL_CERT_FILE: String? = null
+    private var ENV_OPENSSL_MODULES: String? = null
     private var ENV_PYTHONHOME: String? = null
     private var TMPDIR: String = ""
     private val idProcessMap = Collections.synchronizedMap(HashMap<String, Process>())
@@ -46,6 +47,7 @@ object SiphonHelper {
                 ffmpegDir.absolutePath + "/usr/lib" + ":" +
                 aria2cDir.absolutePath + "/usr/lib"
         ENV_SSL_CERT_FILE = pythonDir.absolutePath + "/usr/etc/tls/cert.pem"
+        ENV_OPENSSL_MODULES = aria2cDir.absolutePath + "/usr/lib/ossl-modules"
         ENV_PYTHONHOME = pythonDir.absolutePath + "/usr"
         TMPDIR = appContext.cacheDir.absolutePath
         initPython(appContext, pythonDir)
@@ -205,6 +207,7 @@ object SiphonHelper {
         processBuilder.environment().apply {
             this["LD_LIBRARY_PATH"] = ENV_LD_LIBRARY_PATH
             this["SSL_CERT_FILE"] = ENV_SSL_CERT_FILE
+            this["OPENSSL_MODULES"] = ENV_OPENSSL_MODULES
             this["PATH"] = System.getenv("PATH") + ":" + binDir!!.absolutePath
             this["PYTHONHOME"] = ENV_PYTHONHOME
             this["HOME"] = ENV_PYTHONHOME

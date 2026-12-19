@@ -58,5 +58,11 @@ object SiphonAria2c {
     private const val aria2cLibVersion = "aria2cLibVersion"
 
     @JvmStatic
+    fun getOpenSslModulesPath(appContext: Context): String {
+        val baseDir = File(appContext.noBackupFilesDir, baseName)
+        return File(File(File(baseDir, packagesRoot), aria2cDirName), "usr/lib/ossl-modules").absolutePath
+    }
+
+    @JvmStatic
     fun getInstance() = this
 }
