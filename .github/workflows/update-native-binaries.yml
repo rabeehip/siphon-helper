@@ -58,8 +58,9 @@ jobs:
               -DANDROID_ABI="$ABI" \
               -DANDROID_PLATFORM=android-26 \
               -DCMAKE_BUILD_TYPE=Release \
-              -DQJS_BUILD_CLI_WITH_STATIC_CRT=OFF
-            cmake --build "$BUILD_DIR" --target qjs -j"$(nproc)"
+              -DQJS_BUILD_LIBC=ON \
+              -DQJS_BUILD_CLI=ON
+            cmake --build "$BUILD_DIR" --target qjs_exe -j"$(nproc)"
             cp "$BUILD_DIR/qjs" "library/src/main/jniLibs/$ABI/libqjs.so"
             chmod 755 "library/src/main/jniLibs/$ABI/libqjs.so"
             ls -lh "library/src/main/jniLibs/$ABI/libqjs.so"
