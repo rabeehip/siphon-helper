@@ -85,7 +85,7 @@ jobs:
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building FFmpeg for $ABI ($ARCH) ==="
-            ./scripts/run-docker.sh ./build-package.sh -a "$ARCH" -I ffmpeg
+            ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I ffmpeg
             STAGE="/tmp/stage-ffmpeg-$ABI"
             rm -rf "$STAGE" && mkdir -p "$STAGE"
             for deb in output/*_"$ARCH".deb output/*_all.deb; do
@@ -115,12 +115,10 @@ jobs:
             ["x86"]="i686"
             ["x86_64"]="x86_64"
           )
-          curl -fsSL https://github.com/quodlibet/mutagen/releases/latest/download/mutagen.tar.gz -o /tmp/mutagen.tar.gz || \
-            pip download --no-deps --no-binary :all: -d /tmp mutagen
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building Python for $ABI ($ARCH) ==="
-            ./scripts/run-docker.sh ./build-package.sh -a "$ARCH" -I python
+            ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I python ca-certificates
             STAGE="/tmp/stage-python-$ABI"
             rm -rf "$STAGE" && mkdir -p "$STAGE"
             for deb in output/*_"$ARCH".deb output/*_all.deb; do
@@ -131,12 +129,18 @@ jobs:
               dpkg-deb -x "$deb" "$STAGE"
             done
             PREFIX_DIR="$(find "$STAGE" -type d -name usr | head -n 1)"
-            PY_BIN="$(find "$PREFIX_DIR/bin" -maxdepth 1 -name 'python3.*' -executable ! -name '*-config' | head -n 1)"
+            PY_BIN="$(find "$PREFIX_DIR/bin" -maxdepth 1 -type f -name 'python3.[0-9]*' ! -name '*-config' | head -n 1)"
+            echo "Found Python binary: $PY_BIN"
+            test -n "$PY_BIN"
             cp "$PY_BIN" "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
             chmod 755 "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.so"
             SITE_PKGS="$(find "$PREFIX_DIR/lib" -type d -name site-packages | head -n 1)"
             if [ -n "$SITE_PKGS" ]; then
               pip install --no-deps --target "$SITE_PKGS" mutagen
+            fi
+            mkdir -p "$PREFIX_DIR/etc/tls"
+            if [ ! -f "$PREFIX_DIR/etc/tls/cert.pem" ]; then
+              curl -fsSL https://curl.se/ca/cacert.pem -o "$PREFIX_DIR/etc/tls/cert.pem"
             fi
             (cd "$(dirname "$PREFIX_DIR")" && rm -f "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" && zip --symlinks -r "$GITHUB_WORKSPACE/library/src/main/jniLibs/$ABI/libpython.zip.so" usr/lib usr/etc)
             rm -rf output/*
@@ -156,7 +160,7 @@ jobs:
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             ARCH="${ARCH_MAP[$ABI]}"
             echo "=== Building aria2 for $ABI ($ARCH) ==="
-            ./scripts/run-docker.sh ./build-package.sh -a "$ARCH" -I aria2
+            ./scripts/run-docker.sh ./build-package.sh -f -a "$ARCH" -I aria2
             STAGE="/tmp/stage-aria2-$ABI"
             rm -rf "$STAGE" && mkdir -p "$STAGE"
             for deb in output/*_"$ARCH".deb output/*_all.deb; do
