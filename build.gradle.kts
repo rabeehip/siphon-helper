@@ -50,27 +50,18 @@ tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
 
-tasks.register("packagePublishedArtifacts") {
+tasks.register<Exec>("packagePublishedArtifacts") {
     val librariesToPublish = listOf("common", "library", "aria2c", "ffmpeg")
     librariesToPublish.forEach {
         dependsOn(":$it:publishReleasePublicationToMavenRepository")
     }
-    doLast {
-        val stagingDir = project.layout.buildDirectory.dir("staging-deploy").get().asFile
-        val archiveFile = project.layout.buildDirectory.file("archive-$versionName.zip").get().asFile
-        exec {
-            workingDir = stagingDir
-            standardOutput = System.out
-            errorOutput = System.err
+    val stagingDir = project.layout.buildDirectory.dir("staging-deploy")
+    val archiveFile = project.layout.buildDirectory.file("archive-$versionName.zip")
+    val groupPath = project.group.toString().replace('.', '/')
 
-            val groupPath = project.group.toString().replace('.', '/')
-            val zipCommands = listOf(
-                "zip",
-                "-r",
-                archiveFile.absolutePath,
-            ) + librariesToPublish.map { "$groupPath/$it/$versionName" }
-
-            commandLine(zipCommands)
-        }
-    }
+    workingDir(stagingDir)
+    commandLine(
+        listOf("zip", "-r", archiveFile.get().asFile.absolutePath) +
+            librariesToPublish.map { "$groupPath/$it/$versionName" }
+    )
 }
