@@ -28,3 +28,6 @@ jobs:
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Verify Maven/JitPack local publishing
+        run: ./gradlew :common:publishToMavenLocal :library:publishToMavenLocal :ffmpeg:publishToMavenLocal :aria2c:publishToMavenLocal --stacktrace

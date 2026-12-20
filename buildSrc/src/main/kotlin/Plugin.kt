@@ -10,18 +10,18 @@ open class PublishConfigurationExtension {
     var artifactId: String = ""
 }
 
-
 open class PublishPlugin : Plugin<Project> {
 
     override fun apply(project: Project) {
         project.extensions.create<PublishConfigurationExtension>(
             "configurePublishing", PublishConfigurationExtension::class.java
         )
+        project.pluginManager.withPlugin("com.android.library") {
+            project.configureAndroid()
+        }
         project.afterEvaluate {
             project.extensions.getByType<PublishConfigurationExtension>().run {
                 if (isPublished) {
-                    println("Published!")
-                    project.configureAndroid()
                     project.configurePublish(id = artifactId)
                     project.configureSigning()
                 }
@@ -29,6 +29,3 @@ open class PublishPlugin : Plugin<Project> {
         }
     }
 }
-
-
-

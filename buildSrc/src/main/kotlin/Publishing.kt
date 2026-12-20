@@ -21,9 +21,7 @@ internal fun Project.configurePublish(id: String) {
                 artifactId = id
                 version = project.version.toString()
 
-                afterEvaluate {
-                    from(components["release"])
-                }
+                from(components["release"])
 
                 pom {
                     commonPomConfiguration()
