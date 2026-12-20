@@ -1,19 +1,19 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
-    val kotlin_version by extra("2.2.21")
+    val kotlin_version by extra("2.5.0")
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath("com.android.tools.build:gradle:8.13.2")
+        classpath("com.android.tools.build:gradle:9.5.3")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")
     }
 }
 
 val versionMajor = 1
-val versionMinor = 2
-val versionPatch = 3
+val versionMinor = 3
+val versionPatch = 0
 val versionBuild = 0
 val versionCode = versionMajor * 100000 + versionMinor * 1000 + versionPatch * 100 + versionBuild
 val versionName = "$versionMajor.$versionMinor.$versionPatch"
@@ -21,11 +21,11 @@ val versionName = "$versionMajor.$versionMinor.$versionPatch"
 extra.apply {
     set("versionCode", versionCode)
     set("versionName", versionName)
-    set("compileSdkVer", 36)
+    set("compileSdkVer", 37)
     set("minSdkVer", 26)
-    set("targetSdkVer", 36)
+    set("targetSdkVer", 37)
     set("appCompatVer", "1.8.0")
-    set("coreKtxVer", "1.18.0")
+    set("coreKtxVer", "1.20.0")
     set("constraintLayoutVer", "2.2.2")
     set("junitVer", "4.13.2")
     set("androidJunitVer", "1.3.0")
