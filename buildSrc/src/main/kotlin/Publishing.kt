@@ -13,7 +13,7 @@ internal fun Project.configurePublish(id: String) {
 
     configure<PublishingExtension> {
         publications {
-            create<MavenPublication>("release") {
+            val releasePublication = create<MavenPublication>("release") {
                 val resolvedGroup = project.group.toString()
                     .takeIf { it.isNotBlank() && it != "unspecified" }
                     ?: "io.github.rabeehip.siphon-helper"
@@ -21,11 +21,12 @@ internal fun Project.configurePublish(id: String) {
                 artifactId = id
                 version = project.version.toString()
 
-                from(components["release"])
-
                 pom {
                     commonPomConfiguration()
                 }
+            }
+            project.components.matching { it.name == "release" }.configureEach {
+                releasePublication.from(this)
             }
         }
 
