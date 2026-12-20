@@ -13,6 +13,7 @@ android {
     defaultConfig {
         minSdk = rootProject.extra["minSdkVer"] as Int
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("proguard-rules.pro")
     }
 
     compileOptions {

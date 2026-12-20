@@ -8,6 +8,7 @@ import org.apache.commons.io.FileUtils
 import java.io.File
 
 object SiphonAria2c {
+    @Volatile
     private var initialized = false
     private var binDir: File? = null
 
@@ -15,7 +16,7 @@ object SiphonAria2c {
     fun init(appContext: Context) {
         if (initialized) return
         val baseDir = File(appContext.noBackupFilesDir, baseName)
-        if (!baseDir.exists()) baseDir.mkdir()
+        if (!baseDir.exists()) baseDir.mkdirs()
         binDir = File(appContext.applicationInfo.nativeLibraryDir)
         val packagesDir = File(baseDir, packagesRoot)
         val aria2cDir = File(packagesDir, aria2cDirName)
@@ -23,23 +24,24 @@ object SiphonAria2c {
         initialized = true
     }
 
+    fun isInitialized(): Boolean = initialized
+
     private fun initAria2c(appContext: Context, aria2cDir: File) {
         val aria2cLib = File(binDir, aria2cLibName)
         if (!aria2cLib.exists()) {
             return
         }
-        // using size of lib as version
-        val aria2cSize = aria2cLib.length().toString()
-        if (!aria2cDir.exists() || shouldUpdateAria2c(appContext, aria2cSize)) {
+        val aria2cVersion = "${aria2cLib.length()}_${aria2cLib.lastModified()}"
+        if (!aria2cDir.exists() || shouldUpdateAria2c(appContext, aria2cVersion)) {
             FileUtils.deleteQuietly(aria2cDir)
             aria2cDir.mkdirs()
             try {
                 ZipUtils.unzip(aria2cLib, aria2cDir)
             } catch (e: Exception) {
                 FileUtils.deleteQuietly(aria2cDir)
-                throw SiphonHelperException("failed to initialize", e)
+                throw SiphonHelperException("failed to initialize aria2c", e)
             }
-            updateAria2c(appContext, aria2cSize)
+            updateAria2c(appContext, aria2cVersion)
         }
     }
 
@@ -51,11 +53,31 @@ object SiphonAria2c {
         SharedPrefsHelper.update(appContext, aria2cLibVersion, version)
     }
 
+    private fun getRuntimeDir(appContext: Context): File {
+        val baseDir = File(appContext.noBackupFilesDir, baseName)
+        val runtimeDir = File(baseDir, aria2cRuntimeDirName)
+        if (!runtimeDir.exists()) runtimeDir.mkdirs()
+        return runtimeDir
+    }
+
     private const val baseName = "siphon-helper"
     private const val packagesRoot = "packages"
     private const val aria2cDirName = "aria2c"
+    private const val aria2cRuntimeDirName = "siphon-aria2"
+    private const val aria2cBinName = "libaria2c.so"
     private const val aria2cLibName = "libaria2c.zip.so"
     private const val aria2cLibVersion = "aria2cLibVersion"
+
+    @JvmStatic
+    fun getAria2cBinaryPath(appContext: Context): String {
+        return File(appContext.applicationInfo.nativeLibraryDir, aria2cBinName).absolutePath
+    }
+
+    @JvmStatic
+    fun getLibDirPath(appContext: Context): String {
+        val baseDir = File(appContext.noBackupFilesDir, baseName)
+        return File(File(File(baseDir, packagesRoot), aria2cDirName), "usr/lib").absolutePath
+    }
 
     @JvmStatic
     fun getOpenSslModulesPath(appContext: Context): String {
@@ -65,9 +87,12 @@ object SiphonAria2c {
 
     @JvmStatic
     fun getDhtFilePath(appContext: Context): String {
-        val cacheDir = File(appContext.cacheDir, "siphon-aria2")
-        if (!cacheDir.exists()) cacheDir.mkdirs()
-        return File(cacheDir, "dht.dat").absolutePath
+        return File(getRuntimeDir(appContext), "dht.dat").absolutePath
+    }
+
+    @JvmStatic
+    fun getDht6FilePath(appContext: Context): String {
+        return File(getRuntimeDir(appContext), "dht6.dat").absolutePath
     }
 
     @JvmStatic
@@ -76,14 +101,14 @@ object SiphonAria2c {
         val packagesDir = File(baseDir, packagesRoot)
         val aria2cDir = File(packagesDir, aria2cDirName)
         val pythonDir = File(packagesDir, "python")
-        val cacheDir = File(appContext.cacheDir, "siphon-aria2")
-        if (!cacheDir.exists()) cacheDir.mkdirs()
+        val runtimeDir = getRuntimeDir(appContext)
+        val nativeLibDir = appContext.applicationInfo.nativeLibraryDir
         return mapOf(
-            "LD_LIBRARY_PATH" to "${aria2cDir.absolutePath}/usr/lib:${pythonDir.absolutePath}/usr/lib",
+            "LD_LIBRARY_PATH" to "${aria2cDir.absolutePath}/usr/lib:${pythonDir.absolutePath}/usr/lib:$nativeLibDir",
             "OPENSSL_MODULES" to "${aria2cDir.absolutePath}/usr/lib/ossl-modules",
             "SSL_CERT_FILE" to "${pythonDir.absolutePath}/usr/etc/tls/cert.pem",
-            "HOME" to cacheDir.absolutePath,
-            "XDG_CACHE_HOME" to cacheDir.absolutePath,
+            "HOME" to runtimeDir.absolutePath,
+            "XDG_CACHE_HOME" to runtimeDir.absolutePath,
             "XDG_CONFIG_HOME" to baseDir.absolutePath,
             "TMPDIR" to appContext.cacheDir.absolutePath,
         )

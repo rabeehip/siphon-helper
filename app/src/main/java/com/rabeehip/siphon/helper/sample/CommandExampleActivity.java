@@ -50,7 +50,7 @@ public class CommandExampleActivity extends AppCompatActivity implements View.On
         @Override
         public Unit invoke(Float progress, Long o2, String line) {
             runOnUiThread(() -> {
-                        progressBar.setProgress((int) progress.floatValue());
+                        if (progress >= 0f) progressBar.setProgress(Math.min(100, (int) progress.floatValue()));
                         tvCommandStatus.setText(line);
                     }
             );

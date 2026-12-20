@@ -76,6 +76,28 @@ def copy_with_symlink(src: Path, dst_dir: Path) -> Path | None:
     return src
 
 
+def collect_deps(queue: deque[Path], seen_files: set[str], dst_lib: Path) -> int:
+    copied = 0
+    while queue:
+        cur = queue.popleft()
+        key = str(cur.resolve())
+        if key in seen_files:
+            continue
+        seen_files.add(key)
+
+        for lib_name in get_needed(cur):
+            if lib_name in ANDROID_SYSTEM_LIBS:
+                continue
+            cand = TERMUX_LIB / lib_name
+            if not cand.exists() and not cand.is_symlink():
+                continue
+            real_file = copy_with_symlink(cand, dst_lib)
+            copied += 1
+            if real_file is not None:
+                queue.append(real_file)
+    return copied
+
+
 def main() -> None:
     if len(sys.argv) < 3:
         print("Usage: bundle_deps.py <dst_usr_lib_dir> <seed_path> [<seed_path> ...]", file=sys.stderr)
@@ -96,26 +118,9 @@ def main() -> None:
         elif p.is_file():
             queue.append(p)
 
-    copied = 0
-    while queue:
-        cur = queue.popleft()
-        key = str(cur.resolve())
-        if key in seen_files:
-            continue
-        seen_files.add(key)
+    copied = collect_deps(queue, seen_files, dst_lib)
 
-        for lib_name in get_needed(cur):
-            if lib_name in ANDROID_SYSTEM_LIBS:
-                continue
-            cand = TERMUX_LIB / lib_name
-            if not cand.exists() and not cand.is_symlink():
-                continue
-            real_file = copy_with_symlink(cand, dst_lib)
-            copied += 1
-            if real_file is not None:
-                queue.append(real_file)
-
-    # Bundle OpenSSL dynamically-loaded provider modules (e.g. legacy.so) whenever libcrypto is used
+    # Bundle OpenSSL dynamically-loaded provider modules (e.g. legacy.so) and their transitive deps whenever libcrypto is used
     has_libcrypto = any(p.name.startswith("libcrypto.so") for p in dst_lib.iterdir())
     ossl_src = TERMUX_LIB / "ossl-modules"
     if has_libcrypto and ossl_src.is_dir():
@@ -126,12 +131,8 @@ def main() -> None:
                 real_mod = copy_with_symlink(mod, ossl_dst)
                 copied += 1
                 if real_mod is not None:
-                    for lib_name in get_needed(real_mod):
-                        if lib_name in ANDROID_SYSTEM_LIBS:
-                            continue
-                        cand = TERMUX_LIB / lib_name
-                        if cand.exists() or cand.is_symlink():
-                            copy_with_symlink(cand, dst_lib)
+                    queue.append(real_mod)
+        copied += collect_deps(queue, seen_files, dst_lib)
 
     print(f"Bundled {copied} transitive Termux shared library entries into {dst_lib}")
 

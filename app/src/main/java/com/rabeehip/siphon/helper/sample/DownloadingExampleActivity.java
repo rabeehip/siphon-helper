@@ -54,7 +54,7 @@ public class DownloadingExampleActivity extends AppCompatActivity implements Vie
         @Override
         public Unit invoke(Float progress, Long o2, String line) {
             runOnUiThread(() -> {
-                        progressBar.setProgress((int) progress.floatValue());
+                        if (progress >= 0f) progressBar.setProgress(Math.min(100, (int) progress.floatValue()));
                         tvDownloadStatus.setText(line);
                     }
             );
@@ -168,7 +168,7 @@ public class DownloadingExampleActivity extends AppCompatActivity implements Vie
     private File getDownloadLocation() {
         File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
         File siphonDir = new File(downloadsDir, "Siphon");
-        if (!siphonDir.exists()) siphonDir.mkdir();
+        if (!siphonDir.exists()) siphonDir.mkdirs();
         return siphonDir;
     }
 

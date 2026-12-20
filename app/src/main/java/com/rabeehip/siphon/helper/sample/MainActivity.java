@@ -109,6 +109,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(status -> {
                     progressBar.setVisibility(View.GONE);
+                    if (status == null) { updating = false; return; }
                     switch (status) {
                         case DONE:
                             Toast.makeText(MainActivity.this, "Update successful " + SiphonHelper.getInstance().versionName(this), Toast.LENGTH_LONG).show();
